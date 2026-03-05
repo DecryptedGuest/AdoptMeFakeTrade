@@ -1,0 +1,223 @@
+-- Adopt Me style Trade UI
+-- Put this in StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local TradeRemotes = ReplicatedStorage:WaitForChild("TradeRemotes")
+local TradeRequestEvent = TradeRemotes:WaitForChild("TradeRequest")
+local TradeUpdateEvent = TradeRemotes:WaitForChild("TradeUpdate")
+local TradeChatEvent = TradeRemotes:WaitForChild("TradeChat")
+
+-- Create main GUI
+local TradeGui = Instance.new("ScreenGui")
+TradeGui.Name = "TradeUI"
+TradeGui.ResetOnSpawn = false
+TradeGui.Enabled = false
+TradeGui.Parent = PlayerGui
+
+-- Main frame
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 700, 0, 400)
+MainFrame.Position = UDim2.new(0.5, -350, 0.5, -200)
+MainFrame.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = TradeGui
+
+-- Player 1 and Player 2 frames
+local function createPlayerFrame(xPosition)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 320, 0, 380)
+    frame.Position = UDim2.new(0, xPosition, 0, 10)
+    frame.BackgroundColor3 = Color3.fromRGB(65, 65, 65)
+    frame.BorderSizePixel = 0
+    frame.Parent = MainFrame
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 30)
+    title.Position = UDim2.new(0,0,0,0)
+    title.TextColor3 = Color3.new(1,1,1)
+    title.BackgroundTransparency = 1
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 20
+    title.Text = "Player"
+    title.Parent = frame
+
+    local grid = Instance.new("Frame")
+    grid.Size = UDim2.new(1, -20, 1, -50)
+    grid.Position = UDim2.new(0, 10, 0, 40)
+    grid.BackgroundTransparency = 1
+    grid.Parent = frame
+
+    -- 3x6 item grid
+    local UIGrid = Instance.new("UIGridLayout")
+    UIGrid.CellSize = UDim2.new(0, 50, 0, 50)
+    UIGrid.CellPadding = UDim2.new(0, 5, 0, 5)
+    UIGrid.FillDirection = Enum.FillDirection.Horizontal
+    UIGrid.SortOrder = Enum.SortOrder.LayoutOrder
+    UIGrid.Parent = grid
+
+    return frame, UIGrid
+end
+
+local P1Frame, P1Grid = createPlayerFrame(10)
+local P2Frame, P2Grid = createPlayerFrame(370)
+
+-- Countdown label
+local CountdownLabel = Instance.new("TextLabel")
+CountdownLabel.Size = UDim2.new(0, 100, 0, 30)
+CountdownLabel.Position = UDim2.new(0.5, -50, 1, -40)
+CountdownLabel.TextColor3 = Color3.new(1,1,1)
+CountdownLabel.BackgroundTransparency = 1
+CountdownLabel.Font = Enum.Font.GothamBold
+CountdownLabel.TextSize = 20
+CountdownLabel.Text = ""
+CountdownLabel.Parent = MainFrame
+
+-- Confirm button
+local ConfirmButton = Instance.new("TextButton")
+ConfirmButton.Size = UDim2.new(0, 120, 0, 40)
+ConfirmButton.Position = UDim2.new(0.5, -60, 1, -80)
+ConfirmButton.Text = "Confirm"
+ConfirmButton.Font = Enum.Font.GothamBold
+ConfirmButton.TextSize = 18
+ConfirmButton.BackgroundColor3 = Color3.fromRGB(0,200,0)
+ConfirmButton.TextColor3 = Color3.new(1,1,1)
+ConfirmButton.Parent = MainFrame
+
+-- Cancel button
+local CancelButton = Instance.new("TextButton")
+CancelButton.Size = UDim2.new(0, 120, 0, 40)
+CancelButton.Position = UDim2.new(0.5, -60, 1, -130)
+CancelButton.Text = "Cancel"
+CancelButton.Font = Enum.Font.GothamBold
+CancelButton.TextSize = 18
+CancelButton.BackgroundColor3 = Color3.fromRGB(200,0,0)
+CancelButton.TextColor3 = Color3.new(1,1,1)
+CancelButton.Parent = MainFrame
+
+-- Trade chat panel
+local ChatFrame = Instance.new("Frame")
+ChatFrame.Size = UDim2.new(0, 700, 0, 100)
+ChatFrame.Position = UDim2.new(0,0,1, -100)
+ChatFrame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+ChatFrame.Parent = TradeGui
+
+local ChatLog = Instance.new("ScrollingFrame")
+ChatLog.Size = UDim2.new(1, -20, 1, -40)
+ChatLog.Position = UDim2.new(0,10,0,10)
+ChatLog.BackgroundTransparency = 1
+ChatLog.ScrollBarThickness = 6
+ChatLog.Parent = ChatFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Parent = ChatLog
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Padding = UDim.new(0,5)
+
+local ChatBox = Instance.new("TextBox")
+ChatBox.Size = UDim2.new(0, 680, 0, 30)
+ChatBox.Position = UDim2.new(0,10,1, -40)
+ChatBox.PlaceholderText = "Type a message..."
+ChatBox.ClearTextOnFocus = true
+ChatBox.Parent = ChatFrame
+
+-- Local variables
+local CurrentTradeID = nil
+
+-- Functions
+local function openTrade(tradeID)
+    TradeGui.Enabled = true
+    CurrentTradeID = tradeID
+end
+
+local function closeTrade()
+    TradeGui.Enabled = false
+    CurrentTradeID = nil
+    P1Grid:ClearAllChildren()
+    P2Grid:ClearAllChildren()
+    CountdownLabel.Text = ""
+    ChatLog:ClearAllChildren()
+end
+
+local function addChatMessage(sender, msg)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1,0,0,20)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.new(1,1,1)
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 16
+    label.Text = sender..": "..msg
+    label.Parent = ChatLog
+end
+
+-- Button connections
+ConfirmButton.MouseButton1Click:Connect(function()
+    if CurrentTradeID then
+        TradeUpdateEvent:FireServer(CurrentTradeID, "Confirm")
+    end
+end)
+
+CancelButton.MouseButton1Click:Connect(function()
+    if CurrentTradeID then
+        TradeUpdateEvent:FireServer(CurrentTradeID, "Cancel")
+        closeTrade()
+    end
+end)
+
+ChatBox.FocusLost:Connect(function(enter)
+    if enter and CurrentTradeID and ChatBox.Text ~= "" then
+        TradeChatEvent:FireServer(CurrentTradeID, ChatBox.Text)
+        ChatBox.Text = ""
+    end
+end)
+
+-- Remote event handling
+TradeRequestEvent.OnClientEvent:Connect(function(msgType, tradeID, otherPlayer)
+    if msgType == "RequestReceived" then
+        -- Show simple accept/cancel prompt
+        local accept = true -- You can make a GUI prompt here
+        if accept then
+            openTrade(tradeID)
+        end
+    end
+end)
+
+TradeUpdateEvent.OnClientEvent:Connect(function(msgType, data)
+    if msgType == "UpdateSlots" then
+        -- Update grids (simplified)
+        P1Grid:ClearAllChildren()
+        P2Grid:ClearAllChildren()
+        for _, item in pairs(data.Player1 or {}) do
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(0,50,0,50)
+            btn.Text = item.Name
+            btn.Parent = P1Grid
+        end
+        for _, item in pairs(data.Player2 or {}) do
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(0,50,0,50)
+            btn.Text = item.Name
+            btn.Parent = P2Grid
+        end
+    elseif msgType == "ConfirmUpdate" then
+        if data.Player1 and data.Player2 then
+            CountdownLabel.Text = "Both confirmed! Countdown started..."
+        end
+    elseif msgType == "LockTimer" then
+        CountdownLabel.Text = "Finalizing trade in "..data.."s"
+    elseif msgType == "TradeCompleted" then
+        closeTrade()
+    elseif msgType == "TradeCancelled" then
+        closeTrade()
+    end
+end)
+
+TradeChatEvent.OnClientEvent:Connect(function(msgType, sender, msg)
+    if msgType == "Message" then
+        addChatMessage(sender, msg)
+    end
+end)
